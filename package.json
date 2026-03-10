@@ -1,0 +1,15 @@
+{
+  "name": "farm2market",
+  "version": "1.0.0",
+  "description": "Farm to Market - Direct farmer to supermarket platform",
+  "main": "backend/index.js",
+  "scripts": {
+    "start": "cd backend && npm start",
+    "dev": "cd backend && npm run dev",
+    "install-all": "npm install && cd backend && npm install",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": ["farm", "agriculture", "market", "supermarket"],
+  "author": "",
+  "license": "ISC"
+}

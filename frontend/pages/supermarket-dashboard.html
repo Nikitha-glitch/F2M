@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supermarket Dashboard - Farm2Market</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f5f5f5;
+    }
+
+    nav {
+      background-color: #1976d2;
+      color: white;
+      padding: 15px 30px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+
+    nav h1 {
+      font-size: 24px;
+    }
+
+    nav .user-info {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    nav button {
+      background-color: #d32f2f;
+      color: white;
+      border: none;
+      padding: 8px 15px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    nav button:hover {
+      opacity: 0.9;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .filters {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      display: flex;
+      gap: 15px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+
+    input[type="search"],
+    select {
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      font-family: inherit;
+    }
+
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.3s;
+    }
+
+    .btn-primary {
+      background-color: #4CAF50;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background-color: #388e3c;
+    }
+
+    .section-title {
+      font-size: 24px;
+      color: #1976d2;
+      margin: 20px 0;
+    }
+
+    .products-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 20px;
+    }
+
+    .product-card {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      transition: transform 0.3s, box-shadow 0.3s;
+    }
+
+    .product-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 5px 15px rgba(0,0,0,0.15);
+    }
+
+    .product-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      margin-bottom: 10px;
+    }
+
+    .product-name {
+      font-size: 18px;
+      font-weight: 600;
+      color: #1976d2;
+    }
+
+    .product-price {
+      font-size: 20px;
+      color: #4CAF50;
+      font-weight: bold;
+    }
+
+    .product-info {
+      color: #666;
+      font-size: 14px;
+      margin: 8px 0;
+    }
+
+    .farmer-info {
+      background: #f5f5f5;
+      padding: 10px;
+      border-radius: 5px;
+      margin: 10px 0;
+      font-size: 13px;
+    }
+
+    .product-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 15px;
+    }
+
+    .btn-small {
+      flex: 1;
+      padding: 8px 12px;
+      font-size: 13px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .btn-contact {
+      background-color: #1976d2;
+      color: white;
+    }
+
+    .btn-contact:hover {
+      background-color: #1565c0;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #999;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: #666;
+    }
+
+    .filter-active {
+      font-size: 13px;
+      color: #1976d2;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <h1>🏪 Supermarket Dashboard</h1>
+    <div class="user-info">
+      <span id="userName">Supermarket</span>
+      <button onclick="logout()">Logout</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h2 class="section-title">Available Products</h2>
+
+    <div class="filters">
+      <input type="search" id="searchInput" placeholder="Search by product name..." onkeyup="filterProducts()">
+      <select id="sortSelect" onchange="sortProducts()">
+        <option value="">Sort by...</option>
+        <option value="price-asc">Price: Low to High</option>
+        <option value="price-desc">Price: High to Low</option>
+        <option value="newest">Newest First</option>
+      </select>
+      <button class="btn btn-primary" onclick="loadAllProducts()">Refresh</button>
+    </div>
+
+    <div id="productsContainer" class="loading">Loading products...</div>
+  </div>
+
+  <script src="/js/api-client.js"></script>
+  <script>
+    let allProducts = [];
+
+    // Check authentication
+    if (!APIClient.isAuthenticated()) {
+      window.location.href = 'supermarket-login.html';
+    }
+
+    const user = APIClient.getUser();
+    if (user?.role !== 'supermarket') {
+      window.location.href = '/';
+    }
+
+    document.getElementById('userName').textContent = user?.name || 'Supermarket';
+
+    async function loadAllProducts() {
+      const container = document.getElementById('productsContainer');
+      container.innerHTML = '<div class="loading">Loading products...</div>';
+
+      try {
+        const result = await APIClient.getProducts();
+        allProducts = result.products || [];
+        displayProducts(allProducts);
+      } catch (err) {
+        console.error('Error loading products:', err);
+        container.innerHTML = '<div class="empty-state">Error loading products. Please try again.</div>';
+      }
+    }
+
+    function displayProducts(products) {
+      const container = document.getElementById('productsContainer');
+
+      if (products.length === 0) {
+        container.innerHTML = '<div class="empty-state">No products available at the moment. Check back later!</div>';
+        return;
+      }
+
+      container.innerHTML = `<div class="products-grid">
+        ${products.map(product => `
+          <div class="product-card">
+            <div class="product-header">
+              <div class="product-name">${product.name}</div>
+              <div class="product-price">₹${product.price}</div>
+            </div>
+            <div class="product-info"><strong>Available:</strong> ${product.quantity} units</div>
+            <div class="product-info"><strong>Description:</strong> ${product.description || 'N/A'}</div>
+            <div class="farmer-info">
+              <strong>Farmer:</strong> ${product.farmer?.name || 'Unknown'}<br>
+              <strong>Contact:</strong> ${product.farmer?.contact || 'N/A'}
+            </div>
+            <div class="product-info"><small>Listed: ${new Date(product.createdAt).toLocaleDateString()}</small></div>
+            <div class="product-actions">
+              <button class="btn-small btn-contact" onclick="contactFarmer('${product.farmer?.contact}', '${product.name}')">
+                Contact Farmer
+              </button>
+            </div>
+          </div>
+        `).join('')}
+      </div>`;
+    }
+
+    function filterProducts() {
+      const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+      const filtered = allProducts.filter(p => 
+        p.name.toLowerCase().includes(searchTerm)
+      );
+      displayProducts(filtered);
+    }
+
+    function sortProducts() {
+      const sortBy = document.getElementById('sortSelect').value;
+      let sorted = [...allProducts];
+
+      if (sortBy === 'price-asc') {
+        sorted.sort((a, b) => a.price - b.price);
+      } else if (sortBy === 'price-desc') {
+        sorted.sort((a, b) => b.price - a.price);
+      } else if (sortBy === 'newest') {
+        sorted.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      }
+
+      displayProducts(sorted);
+    }
+
+    function contactFarmer(contact, productName) {
+      if (!contact) {
+        showNotification('Farmer contact not available', 'error');
+        return;
+      }
+      const message = `Hi! I'm interested in buying ${productName}`;
+      const encodedMessage = encodeURIComponent(message);
+      const whatsappUrl = `https://wa.me/${contact}?text=${encodedMessage}`;
+      window.open(whatsappUrl, '_blank');
+    }
+
+    function logout() {
+      if (confirm('Are you sure you want to logout?')) {
+        APIClient.logout();
+      }
+    }
+
+    // Load products on page load
+    loadAllProducts();
+  </script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FARM2MARKET</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(to bottom, #dfffe0, #b2f5b2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 48px;
+      color: #2e7d32;
+      margin-bottom: 50px;
+    }
+
+    .button-container {
+      display: flex;
+      gap: 40px;
+    }
+
+    .btn {
+      padding: 15px 30px;
+      font-size: 20px;
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+
+    .btn:hover {
+      background-color: #388e3c;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>FARM2MARKET</h1>
+
+  <div class="button-container">
+    <button class="btn" onclick="window.location.href='farmer_portal.html'">Farmer</button>
+    <button class="btn" onclick="window.location.href='supermarket_portal.html'">Supermarket</button>
+  </div>
+
+</body>
+</html>
