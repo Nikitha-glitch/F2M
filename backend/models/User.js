@@ -30,7 +30,6 @@ const UserSchema = new mongoose.Schema({
       message: 'Farmers must select at least one category'
     }
   },
-  upi: { type: String },
   address: { type: String },
   pincode: { type: String },
   landmark: { type: String }

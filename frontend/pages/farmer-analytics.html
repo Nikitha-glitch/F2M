@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmer Analytics - Farm2Market</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-decoration: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .btn-secondary:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.15);
+        }
+
+        .stat-card h3 {
+            color: #666;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .stat-card .number {
+            font-size: 36px;
+            font-weight: bold;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .chart-container {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .chart-container h2 {
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 300px;
+            margin-bottom: 10px;
+        }
+
+        .table-container {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            overflow-x: auto;
+            margin-bottom: 30px;
+        }
+
+        .table-container h2 {
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        table thead {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        table th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        table td {
+            padding: 15px;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 14px;
+        }
+
+        table tbody tr:hover {
+            background: #f8f8f8;
+        }
+
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            display: inline-block;
+        }
+
+        .status-pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-confirmed {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .status-shipped {
+            background: #d4edff;
+            color: #004085;
+        }
+
+        .status-delivered {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .rating {
+            color: #ffc107;
+            font-size: 14px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #999;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f0f0f0;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            padding: 10px 20px;
+            background: white;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border-color: #667eea;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .review-card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+        }
+
+        .review-card .stars {
+            color: #ffc107;
+            margin-bottom: 10px;
+        }
+
+        .review-card .comment {
+            color: #666;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .review-card .meta {
+            font-size: 12px;
+            color: #999;
+            margin-top: 10px;
+        }
+
+        .rating-breakdown {
+            margin-bottom: 20px;
+        }
+
+        .rating-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            gap: 10px;
+        }
+
+        .rating-item label {
+            flex: 0 0 150px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .rating-bar {
+            flex: 1;
+            height: 8px;
+            background: #eee;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .rating-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+        }
+
+        .rating-value {
+            flex: 0 0 60px;
+            text-align: right;
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .table-container {
+                font-size: 12px;
+            }
+
+            table th, table td {
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📈 Your Analytics Dashboard</h1>
+            <div class="header-actions">
+                <button class="btn btn-secondary" onclick="refreshData()">🔄 Refresh</button>
+                <button class="btn btn-secondary" onclick="goBack()">← Back</button>
+            </div>
+        </div>
+
+        <!-- Statistics Cards -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h3>Total Products</h3>
+                <div class="number" id="totalProducts">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>Total Quantity</h3>
+                <div class="number" id="totalQuantity">0 kg</div>
+            </div>
+            <div class="stat-card">
+                <h3>Total Revenue</h3>
+                <div class="number" id="totalRevenue">₹0</div>
+            </div>
+            <div class="stat-card">
+                <h3>Total Orders</h3>
+                <div class="number" id="totalOrders">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>Average Rating</h3>
+                <div class="number" id="avgRating">0/5 ⭐</div>
+            </div>
+            <div class="stat-card">
+                <h3>Total Reviews</h3>
+                <div class="number" id="reviewCount">0</div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('overview')">Overview</button>
+            <button class="tab-btn" onclick="switchTab('products')">Top Products</button>
+            <button class="tab-btn" onclick="switchTab('reviews')">Customer Reviews</button>
+        </div>
+
+        <!-- Overview Tab -->
+        <div id="overview" class="tab-content active">
+            <div class="charts-grid">
+                <div class="chart-container">
+                    <h2>Monthly Revenue</h2>
+                    <div class="chart-wrapper">
+                        <canvas id="revenueChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <h2>Order Status Distribution</h2>
+                    <div class="chart-wrapper">
+                        <canvas id="orderStatusChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Products Tab -->
+        <div id="products" class="tab-content">
+            <div class="table-container">
+                <h2>Your Top 5 Products by Revenue</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Product Name</th>
+                            <th>Category</th>
+                            <th>Orders</th>
+                            <th>Revenue</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="topProductsBody">
+                        <tr>
+                            <td colspan="5" class="loading"><div class="spinner"></div> Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Reviews Tab -->
+        <div id="reviews" class="tab-content">
+            <div class="table-container">
+                <h2>Customer Ratings & Reviews</h2>
+                
+                <div style="margin-bottom: 30px;">
+                    <h3 style="margin-bottom: 15px;">Overall Ratings</h3>
+                    <div class="rating-breakdown">
+                        <div class="rating-item">
+                            <label>Overall Quality</label>
+                            <div class="rating-bar">
+                                <div class="rating-fill" id="overallFill" style="width: 0%"></div>
+                            </div>
+                            <div class="rating-value" id="overallValue">0/5</div>
+                        </div>
+                        <div class="rating-item">
+                            <label>Product Quality</label>
+                            <div class="rating-bar">
+                                <div class="rating-fill" id="productFill" style="width: 0%"></div>
+                            </div>
+                            <div class="rating-value" id="productValue">0/5</div>
+                        </div>
+                        <div class="rating-item">
+                            <label>Delivery Experience</label>
+                            <div class="rating-bar">
+                                <div class="rating-fill" id="deliveryFill" style="width: 0%"></div>
+                            </div>
+                            <div class="rating-value" id="deliveryValue">0/5</div>
+                        </div>
+                        <div class="rating-item">
+                            <label>Communication</label>
+                            <div class="rating-bar">
+                                <div class="rating-fill" id="communicationFill" style="width: 0%"></div>
+                            </div>
+                            <div class="rating-value" id="communicationValue">0/5</div>
+                        </div>
+                    </div>
+                </div>
+
+                <h3 style="margin-bottom: 15px;">Recent Reviews</h3>
+                <div id="reviewsBody">
+                    <div class="loading"><div class="spinner"></div> Loading reviews...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5000/api';
+        let charts = {};
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            checkAuth();
+            loadAnalyticsData();
+        });
+
+        function checkAuth() {
+            const token = localStorage.getItem('token');
+            if (!token) {
+                window.location.href = '/farmer_portal.html';
+            }
+        }
+
+        function goBack() {
+            window.location.href = '/frontend/pages/farmer-dashboard-v2.html';
+        }
+
+        async function loadAnalyticsData() {
+            try {
+                const token = localStorage.getItem('token');
+                
+                // Load farmer analytics
+                const res = await fetch(`${API_BASE}/analytics/farmer`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+
+                if (data.analytics) {
+                    const analytics = data.analytics;
+                    
+                    // Update statistics
+                    document.getElementById('totalProducts').textContent = analytics.totalProducts;
+                    document.getElementById('totalQuantity').textContent = formatQuantity(analytics.totalQuantity);
+                    document.getElementById('totalRevenue').textContent = '₹' + formatCurrency(analytics.totalRevenue);
+                    document.getElementById('totalOrders').textContent = analytics.totalOrders;
+                    
+                    if (analytics.avgRating) {
+                        document.getElementById('avgRating').textContent = analytics.avgRating.toFixed(1) + '/5 ⭐';
+                    }
+                    
+                    document.getElementById('reviewCount').textContent = analytics.reviewCount || 0;
+
+                    // Load charts
+                    loadMonthlySalesChart(analytics.monthlySales);
+                    loadOrdersByStatus(analytics.ordersByStatus);
+                    loadTopProducts(analytics.topProducts);
+                    loadReviews(analytics.reviews);
+                }
+            } catch (error) {
+                console.error('Error loading analytics:', error);
+            }
+        }
+
+        function loadMonthlySalesChart(monthlySales) {
+            const ctx = document.getElementById('revenueChart').getContext('2d');
+            if (charts.revenue) charts.revenue.destroy();
+
+            const months = monthlySales.map(m => {
+                const date = new Date(m._id);
+                return date.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' });
+            });
+
+            const revenues = monthlySales.map(m => m.totalRevenue);
+
+            charts.revenue = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: months,
+                    datasets: [{
+                        label: 'Revenue (₹)',
+                        data: revenues,
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#667eea',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointRadius: 5,
+                        pointHoverRadius: 7
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { display: true }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { callback: (v) => '₹' + formatCurrency(v) }
+                        }
+                    }
+                }
+            });
+        }
+
+        function loadOrdersByStatus(ordersByStatus) {
+            const ctx = document.getElementById('orderStatusChart').getContext('2d');
+            if (charts.orderStatus) charts.orderStatus.destroy();
+
+            const labels = ordersByStatus.map(o => o._id);
+            const values = ordersByStatus.map(o => o.count);
+
+            charts.orderStatus = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: values,
+                        backgroundColor: ['#ffc107', '#17a2b8', '#007bff', '#28a745', '#dc3545']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+        }
+
+        function loadTopProducts(topProducts) {
+            const body = document.getElementById('topProductsBody');
+            body.innerHTML = topProducts.map(p => `
+                <tr>
+                    <td>${p._id.productName}</td>
+                    <td>${p._id.category}</td>
+                    <td>${p.orderCount}</td>
+                    <td>₹${formatCurrency(p.totalRevenue)}</td>
+                    <td><button class="btn btn-secondary" onclick="editProduct()">Edit</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function loadReviews(reviews) {
+            // Load rating breakdown
+            if (reviews.length > 0) {
+                const avgRating = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
+                const avgProductQuality = reviews.reduce((sum, r) => sum + (r.productQuality || r.rating), 0) / reviews.length;
+                const avgDelivery = reviews.reduce((sum, r) => sum + (r.delivery || r.rating), 0) / reviews.length;
+                const avgCommunication = reviews.reduce((sum, r) => sum + (r.communication || r.rating), 0) / reviews.length;
+
+                updateRatingBar('overallFill', 'overallValue', avgRating);
+                updateRatingBar('productFill', 'productValue', avgProductQuality);
+                updateRatingBar('deliveryFill', 'deliveryValue', avgDelivery);
+                updateRatingBar('communicationFill', 'communicationValue', avgCommunication);
+            }
+
+            // Load recent reviews
+            const reviewsBody = document.getElementById('reviewsBody');
+            if (reviews.length === 0) {
+                reviewsBody.innerHTML = '<p style="text-align:center;color:#999;">No reviews yet. Keep up the great work!</p>';
+            } else {
+                reviewsBody.innerHTML = reviews.slice(0, 10).map(r => `
+                    <div class="review-card">
+                        <div class="stars">${'⭐'.repeat(Math.round(r.rating))}</div>
+                        <div class="comment">${r.comment || 'No comment provided'}</div>
+                        <div class="meta">Rating: ${r.rating}/5 • Supermarket: ${r.supermarketId?.name || 'Anonymous'}</div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function updateRatingBar(fillId, valueId, rating) {
+            const fill = document.getElementById(fillId);
+            const value = document.getElementById(valueId);
+            const percentage = (rating / 5) * 100;
+            fill.style.width = percentage + '%';
+            value.textContent = rating.toFixed(1) + '/5';
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(tab).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function refreshData() {
+            loadAnalyticsData();
+            alert('Data refreshed!');
+        }
+
+        function editProduct() {
+            alert('Edit product functionality coming soon!');
+        }
+
+        function formatCurrency(value) {
+            return new Intl.NumberFormat('en-IN').format(Math.round(value));
+        }
+
+        function formatQuantity(value) {
+            return new Intl.NumberFormat('en-IN').format(Math.round(value)) + ' kg';
+        }
+    </script>
+</body>
+</html>

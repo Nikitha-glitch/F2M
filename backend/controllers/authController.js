@@ -4,7 +4,7 @@ const jwt = require('jsonwebtoken');
 
 exports.signup = async (req, res) => {
   try {
-    const { name, contact, password, role, categories, upi, address, pincode, landmark } = req.body;
+    const { name, contact, password, role, categories, address, pincode, landmark } = req.body;
     
     // Validate required fields
     if (!name || !contact || !password) {
@@ -42,7 +42,6 @@ exports.signup = async (req, res) => {
       contact,
       password: hash,
       role,
-      upi,
       address,
       pincode,
       landmark

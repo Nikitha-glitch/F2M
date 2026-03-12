@@ -268,7 +268,6 @@
         <input type="password" id="confirmPassword" placeholder="Confirm Password" required />
         <input type="text" id="signupAddress" placeholder="Address (optional)" />
         <input type="text" id="signupPincode" placeholder="Pincode (optional)" />
-        <input type="text" id="signupUPI" placeholder="UPI ID (optional)" />
 
         <!-- Categories section (only for farmers) -->
         <div id="categoriesSection" class="categories-section" style="display: none;">
@@ -399,7 +398,6 @@
       const confirmPassword = document.getElementById('confirmPassword').value;
       const address = document.getElementById('signupAddress').value.trim();
       const pincode = document.getElementById('signupPincode').value.trim();
-      const upi = document.getElementById('signupUPI').value.trim();
       const signupBtn = document.getElementById('signupBtn');
       const errorDiv = document.getElementById('signupError');
       const categoriesErrorDiv = document.getElementById('categoriesError');
@@ -435,8 +433,7 @@
           password,
           role: portalType,
           address,
-          pincode,
-          upi
+          pincode
         };
 
         // Add categories for farmers

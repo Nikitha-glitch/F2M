@@ -322,8 +322,8 @@
               <div class="product-info">
                 <strong>📦 Category:</strong> ${product.category}
               </div>
-              <div class="product-info"><strong>📊 Quantity:</strong> ${product.qty} units</div>
-              <div class="product-info"><strong>💰 Price:</strong> ₹${product.price}</div>
+              <div class="product-info"><strong>📊 Quantity:</strong> ${product.quantity} ${product.unit || 'units'}</div>
+              <div class="product-info"><strong>💰 Price:</strong> ₹${product.pricePerKg}/kg</div>
               <div class="product-info"><strong>📝 Description:</strong> ${product.description || 'N/A'}</div>
               <div class="product-info"><small>⏰ Added: ${new Date(product.createdAt).toLocaleDateString()}</small></div>
               <div class="product-actions">
@@ -373,8 +373,8 @@
         const result = await APIClient.createProduct({
           name,
           category,
-          qty: parseFloat(quantity),
-          price: parseFloat(price),
+          quantity: parseFloat(quantity),
+          pricePerKg: parseFloat(price),
           description
         });
 

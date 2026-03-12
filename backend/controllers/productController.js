@@ -1,12 +1,37 @@
-const Product = require('../models/Product');
+const Product = require('../models/Products');
 const { User } = require('../models/User');
+
+// Predefined allowed items per category
+const ALLOWED_ITEMS = {
+  'Vegetables': [
+    'potato', 'tomato', 'onion', 'carrot', 'cabbage', 'cauliflower', 'spinach',
+    'brinjal', 'cucumber', 'capsicum', 'beans', 'peas', 'pumpkin', 'radish',
+    'beetroot', 'ladies finger', 'bottle gourd', 'bitter gourd', 'ridge gourd',
+    'snake gourd', 'drumstick', 'garlic', 'ginger', 'chilli', 'lemon', 'broccoli',
+    'mushroom'
+  ],
+  'Leafy Vegetables': [
+    'spinach', 'coriander', 'mint', 'fenugreek', 'curry leaves', 'amaranthus',
+    'spring onion', 'lettuce', 'kale', 'methi'
+  ],
+  'Fruits': [
+    'apple', 'banana', 'orange', 'mango', 'grapes', 'papaya', 'watermelon',
+    'muskmelon', 'pomegranate', 'guava', 'pineapple', 'sapota', 'sweet lime',
+    'strawberry', 'kiwi', 'dragon fruit', 'custard apple', 'jackfruit', 'litchi',
+    'coconut', 'fig', 'peach', 'plum', 'avocado'
+  ],
+  'Dairy Products': [
+    'milk', 'curd', 'paneer', 'butter', 'ghee', 'cheese', 'buttermilk', 'cream',
+    'yogurt', 'lassi', 'khoa', 'condensed milk'
+  ]
+};
 
 exports.createProducts = async (req, res) => {
   try {
-    const { name, category, qty, price, description } = req.body;
+    const { name, category, quantity, pricePerKg, description } = req.body;
 
     // Validate required fields
-    if (!name || !category || qty === undefined || price === undefined) {
+    if (!name || !category || quantity === undefined || pricePerKg === undefined) {
       return res.status(400).json({
         message: 'Product name, category, quantity, and price are required'
       });
@@ -26,13 +51,29 @@ exports.createProducts = async (req, res) => {
     if (!farmer.categories.includes(category)) {
       return res.status(400).json({
         message: `Category '${category}' is not in your registered categories`,
-        yourCategories: farmer.categories,
-        message2: 'You can only add products from categories you registered during signup'
+        yourCategories: farmer.categories
+      });
+    }
+
+    // Validate the product name is in the allowed list for the category
+    const allowedItems = ALLOWED_ITEMS[category] || [];
+    const normalizedName = name.trim().toLowerCase();
+    const isAllowed = allowedItems.includes(normalizedName);
+
+    if (!isAllowed) {
+      const categoryLabel = category === 'Vegetables' ? 'vegetables' :
+                            category === 'Fruits' ? 'fruits' :
+                            category === 'Leafy Vegetables' ? 'leafy vegetables' :
+                            category === 'Dairy Products' ? 'dairy products' :
+                            'items in this category';
+      return res.status(400).json({
+        message: `Only ${categoryLabel} can be listed on Farm2Market.`,
+        allowedItems: allowedItems
       });
     }
 
     // Validate quantity and price are valid numbers
-    if (qty <= 0 || price < 0) {
+    if (quantity <= 0 || pricePerKg < 0) {
       return res.status(400).json({
         message: 'Quantity must be greater than 0 and price must be non-negative'
       });
@@ -40,14 +81,12 @@ exports.createProducts = async (req, res) => {
 
     // Create product
     const product = await Product.create({
-      name,
+      farmerId: farmer._id,
+      name: name.trim(),
       category,
-      qty,
-      price,
-      description: description || '',
-      farmer: farmer._id,
-      farmerName: farmer.name,
-      farmerContact: farmer.contact
+      quantity,
+      pricePerKg,
+      description: description || ''
     });
 
     return res.status(201).json({
@@ -55,15 +94,19 @@ exports.createProducts = async (req, res) => {
       product
     });
   } catch (err) {
-    console.error('Create product error:', err);
-    return res.status(500).json({ message: 'Server error creating product' });
+    console.error('Create product error:', err.message);
+    console.error('Full error:', err);
+    return res.status(500).json({ 
+      message: 'Server error creating product',
+      error: err.message 
+    });
   }
 };
 
 exports.listProducts = async (req, res) => {
   try {
     const products = await Product.find()
-      .populate('farmer', 'name contact address categories')
+      .populate('farmerId', 'name contact categories')
       .sort({ createdAt: -1 });
 
     return res.json({ products });
@@ -79,8 +122,8 @@ exports.getFarmerProducts = async (req, res) => {
       return res.status(401).json({ message: 'Authentication required' });
     }
 
-    const products = await Product.find({ farmer: req.user.id })
-      .populate('farmer', 'name contact categories')
+    const products = await Product.find({ farmerId: req.user.id })
+      .populate('farmerId', 'name contact categories')
       .sort({ createdAt: -1 });
 
     return res.json({ products });
@@ -93,7 +136,7 @@ exports.getFarmerProducts = async (req, res) => {
 exports.updateProduct = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, category, qty, price, description } = req.body;
+    const { name, category, quantity, pricePerKg, description } = req.body;
 
     if (!req.user || !req.user.id) {
       return res.status(401).json({ message: 'Authentication required' });
@@ -105,7 +148,7 @@ exports.updateProduct = async (req, res) => {
     }
 
     // Verify farmer ownership
-    if (product.farmer.toString() !== req.user.id) {
+    if (product.farmerId.toString() !== req.user.id) {
       return res.status(403).json({ message: 'You can only update your own products' });
     }
 
@@ -119,11 +162,27 @@ exports.updateProduct = async (req, res) => {
       });
     }
 
+    // If name or category changed, validate the new name against allowed items
+    const effectiveCategory = category || product.category;
+    const effectiveName = name || product.name;
+    if (name || category) {
+      const allowedItems = ALLOWED_ITEMS[effectiveCategory] || [];
+      if (!allowedItems.includes(effectiveName.trim().toLowerCase())) {
+        const categoryLabel = effectiveCategory === 'Vegetables' ? 'vegetables' :
+                              effectiveCategory === 'Fruits' ? 'fruits' :
+                              effectiveCategory === 'Leafy Vegetables' ? 'leafy vegetables' :
+                              effectiveCategory === 'Dairy Products' ? 'dairy products' : 'items in this category';
+        return res.status(400).json({
+          message: `Only ${categoryLabel} can be listed on Farm2Market.`
+        });
+      }
+    }
+
     // Update only provided fields
-    if (name) product.name = name;
+    if (name) product.name = name.trim();
     if (category) product.category = category;
-    if (qty !== undefined) product.qty = qty;
-    if (price !== undefined) product.price = price;
+    if (quantity !== undefined) product.quantity = quantity;
+    if (pricePerKg !== undefined) product.pricePerKg = pricePerKg;
     if (description !== undefined) product.description = description;
 
     await product.save();
@@ -152,7 +211,7 @@ exports.deleteProduct = async (req, res) => {
     }
 
     // Verify farmer ownership
-    if (product.farmer.toString() !== req.user.id) {
+    if (product.farmerId.toString() !== req.user.id) {
       return res.status(403).json({ message: 'You can only delete your own products' });
     }
 
