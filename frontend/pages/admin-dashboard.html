@@ -553,7 +553,8 @@
     </div>
 
     <script>
-        const API_BASE = 'http://localhost:5000/api';
+        const API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+            ? 'http://localhost:5000/api' : '/api';
         let charts = {};
         let currentOrderId = null;
 
@@ -566,7 +567,7 @@
         function checkAuth() {
             const token = localStorage.getItem('token');
             if (!token) {
-                window.location.href = '/farmer_portal.html';
+            window.location.href = 'index.html';
             }
         }
 

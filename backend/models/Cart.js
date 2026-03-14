@@ -4,7 +4,7 @@ const cartItemSchema = new mongoose.Schema({
   product: {
     id: mongoose.Schema.Types.ObjectId,
     name: String,
-    price: Number,
+    pricePerKg: Number,
     category: String
   },
   farmerId: mongoose.Schema.Types.ObjectId,
@@ -16,7 +16,9 @@ const cartSchema = new mongoose.Schema({
   supermarketId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true
+    required: true,
+    index: true,  // Added: Index for finding cart by supermarket
+    unique: true  // Added: Only one cart per supermarket
   },
   items: [cartItemSchema],
   totalPrice: Number,

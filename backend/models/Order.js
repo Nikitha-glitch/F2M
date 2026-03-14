@@ -4,12 +4,14 @@ const orderSchema = new mongoose.Schema({
   orderId: {
     type: String,
     unique: true,
-    required: true
+    required: true,
+    index: true  // Added: Index for order lookup
   },
   supermarketId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true
+    required: true,
+    index: true  // Added: Index for finding orders by supermarket
   },
   items: [
     {
@@ -36,7 +38,8 @@ const orderSchema = new mongoose.Schema({
   paymentStatus: {
     type: String,
     enum: ['PENDING', 'SUCCESS', 'FAILED'],
-    default: 'PENDING'
+    default: 'PENDING',
+    index: true  // Added: Index for payment status queries
   },
   paymentId: String,
   razorpayOrderId: String,
@@ -47,11 +50,13 @@ const orderSchema = new mongoose.Schema({
   status: {
     type: String,
     enum: ['PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED'],
-    default: 'PENDING'
+    default: 'PENDING',
+    index: true  // Added: Index for order status queries
   },
   createdAt: {
     type: Date,
-    default: Date.now
+    default: Date.now,
+    index: true  // Added: Index for sorting orders by date
   },
   deliveredAt: Date
 });

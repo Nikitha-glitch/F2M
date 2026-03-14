@@ -1,181 +1,85 @@
-const Product = require('../models/Products');
-const Order = require('../models/Order');
-const Review = require('../models/Review');
-const { User } = require('../models/User');
+/**
+ * Analytics Controller
+ * Handles HTTP requests for analytics and reporting
+ * Business logic delegated to AnalyticsService
+ */
 
-// Farmer analytics
+const AnalyticsService = require('../services/AnalyticsService');
+const { sendErrorResponse } = require('../utils/errorHandler');
+const { HTTP_STATUS } = require('../constants');
+
+/**
+ * Get farmer analytics
+ * GET /api/analytics/farmer
+ * Auth required: Farmer only
+ */
 exports.getFarmerAnalytics = async (req, res) => {
   try {
-    const farmerId = req.user.userId;
+    const { id: farmerId } = req.user;
 
-    // Total products
-    const products = await Product.find({ farmerId });
-    const totalProducts = products.length;
-    const totalQuantity = products.reduce((sum, p) => sum + p.quantity, 0);
+    const analytics = await AnalyticsService.getFarmerAnalytics(farmerId);
 
-    // Total sales (orders containing farmer's products)
-    const orders = await Order.find({ 'items.farmerId': farmerId }).populate('supermarketId', 'name email');
-    const totalOrders = orders.length;
-    const totalRevenue = orders.reduce((sum, order) => {
-      const farmerItems = order.items.filter(item => item.farmerId.toString() === farmerId);
-      return sum + farmerItems.reduce((itemSum, item) => itemSum + item.subtotal, 0);
-    }, 0);
-
-    // Orders by status
-    const ordersByStatus = [];
-    const statusMap = {};
-    orders.forEach(order => {
-      statusMap[order.status] = (statusMap[order.status] || 0) + 1;
-    });
-    Object.entries(statusMap).forEach(([status, count]) => {
-      ordersByStatus.push({ _id: status, count });
-    });
-
-    // Reviews with population
-    const reviews = await Review.find({ farmerId }).populate('supermarketId', 'name email');
-    const avgRating = reviews.length > 0
-      ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(2)
-      : 0;
-
-    // Top products
-    const productSalesMap = {};
-    orders.forEach(order => {
-      order.items.forEach(item => {
-        if (item.farmerId.toString() === farmerId) {
-          const productKey = item.product?.name || item.productName || 'Unknown';
-          if (!productSalesMap[productKey]) {
-            productSalesMap[productKey] = {
-              _id: { productName: productKey, category: item.category },
-              orderCount: 0,
-              totalRevenue: 0
-            };
-          }
-          productSalesMap[productKey].orderCount += 1;
-          productSalesMap[productKey].totalRevenue += item.subtotal;
-        }
-      });
-    });
-
-    const topProducts = Object.values(productSalesMap)
-      .sort((a, b) => b.totalRevenue - a.totalRevenue)
-      .slice(0, 5);
-
-    // Monthly sales
-    const monthlySalesMap = {};
-    orders.forEach(order => {
-      const date = new Date(order.createdAt);
-      const monthYear = date.toISOString().substring(0, 7); // YYYY-MM
-      const farmerRevenue = order.items
-        .filter(item => item.farmerId.toString() === farmerId)
-        .reduce((sum, item) => sum + item.subtotal, 0);
-      
-      if (!monthlySalesMap[monthYear]) {
-        monthlySalesMap[monthYear] = { _id: monthYear, totalRevenue: 0 };
-      }
-      monthlySalesMap[monthYear].totalRevenue += farmerRevenue;
-    });
-
-    const monthlySales = Object.values(monthlySalesMap).sort((a, b) => 
-      new Date(a._id) - new Date(b._id)
-    ).slice(-12); // Last 12 months
-
-    res.status(200).json({
-      analytics: {
-        totalProducts,
-        totalQuantity,
-        totalOrders,
-        totalRevenue,
-        avgRating: parseFloat(avgRating),
-        reviewCount: reviews.length,
-        ordersByStatus,
-        topProducts,
-        monthlySales,
-        reviews: reviews.map(r => ({
-          rating: r.rating,
-          productQuality: r.productQuality,
-          delivery: r.delivery,
-          communication: r.communication,
-          comment: r.comment,
-          supermarketId: r.supermarketId
-        }))
-      }
-    });
-  } catch (error) {
-    console.error('Analytics error:', error);
-    res.status(500).json({ message: error.message });
+    return res.status(HTTP_STATUS.OK).json(analytics);
+  } catch (err) {
+    console.error('Get farmer analytics error:', err.message);
+    return sendErrorResponse(res, err, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 };
 
-// Admin analytics
+/**
+ * Get admin platform analytics
+ * GET /api/analytics/admin
+ * Auth required: Admin only
+ */
 exports.getAdminAnalytics = async (req, res) => {
   try {
-    // Total users
-    const { User: UserModel } = require('../models/User');
-    const farmers = await UserModel.countDocuments({ role: 'farmer' });
-    const supermarkets = await UserModel.countDocuments({ role: 'supermarket' });
+    const analytics = await AnalyticsService.getAdminAnalytics();
 
-    // Total products
-    const products = await Product.countDocuments();
-    const totalQuantity = await Product.aggregate([
-      { $group: { _id: null, total: { $sum: '$quantity' } } }
-    ]);
-
-    // Orders analytics
-    const orders = await Order.find();
-    const totalOrders = orders.length;
-    const totalRevenue = orders.reduce((sum, o) => sum + o.totalAmount, 0);
-
-    // Payment methods
-    const paymentMethods = {};
-    orders.forEach(order => {
-      paymentMethods[order.paymentMethod] = (paymentMethods[order.paymentMethod] || 0) + 1;
-    });
-
-    // Success rate
-    const successfulOrders = orders.filter(o => o.paymentStatus === 'SUCCESS').length;
-    const successRate = ((successfulOrders / totalOrders) * 100).toFixed(2);
-
-    res.status(200).json({
-      users: { farmers, supermarkets, total: farmers + supermarkets },
-      products: {
-        total: products,
-        totalQuantity: totalQuantity[0]?.total || 0
-      },
-      orders: {
-        total: totalOrders,
-        totalRevenue,
-        successRate,
-        paymentMethods
-      },
-      platformStats: {
-        avgOrderValue: (totalRevenue / totalOrders).toFixed(2),
-        ordersByStatus: await getOrdersByStatus()
-      }
-    });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    return res.status(HTTP_STATUS.OK).json(analytics);
+  } catch (err) {
+    console.error('Get admin analytics error:', err.message);
+    return sendErrorResponse(res, err, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 };
 
-async function getOrdersByStatus() {
-  const orders = await Order.find();
-  const stats = {};
-  orders.forEach(order => {
-    stats[order.status] = (stats[order.status] || 0) + 1;
-  });
-  return stats;
-}
-
-// Recent transactions
+/**
+ * Get recent transactions
+ * GET /api/analytics/transactions?limit=20
+ * Auth required: Admin only
+ */
 exports.getRecentTransactions = async (req, res) => {
   try {
-    const transactions = await Order.find()
-      .populate('supermarketId', 'name contact')
-      .sort({ createdAt: -1 })
-      .limit(20);
+    const { limit = 20 } = req.query;
 
-    res.status(200).json({ transactions });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    const transactions = await AnalyticsService.getRecentTransactions(parseInt(limit));
+
+    return res.status(HTTP_STATUS.OK).json({
+      transactions,
+      count: transactions.length
+    });
+  } catch (err) {
+    console.error('Get transactions error:', err.message);
+    return sendErrorResponse(res, err, HTTP_STATUS.INTERNAL_SERVER_ERROR);
+  }
+};
+
+/**
+ * Get sales trend data
+ * GET /api/analytics/trend?months=12
+ * Auth required: Admin only
+ */
+exports.getSalesTrend = async (req, res) => {
+  try {
+    const { months = 12 } = req.query;
+
+    const trend = await AnalyticsService.getSalesTrend(parseInt(months));
+
+    return res.status(HTTP_STATUS.OK).json({
+      period: parseInt(months),
+      data: trend
+    });
+  } catch (err) {
+    console.error('Get sales trend error:', err.message);
+    return sendErrorResponse(res, err, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 };

@@ -5,7 +5,15 @@ const dotenv = require('dotenv');
 const path = require('path');
 const helmet = require('helmet');
 
-dotenv.config();
+// Load environment variables from .env file - must be before anything else
+dotenv.config({ path: path.join(__dirname, '.env') });
+
+// Verify JWT_SECRET is loaded
+if (!process.env.JWT_SECRET) {
+  console.error('⚠️  WARNING: JWT_SECRET not found in .env');
+  console.error('Using development default: ZBUkFiRnSsRBLOB0veCl8ZSvfVwkseNe');
+  process.env.JWT_SECRET = 'ZBUkFiRnSsRBLOB0veCl8ZSvfVwkseNe';
+}
 
 const app = express();
 
@@ -23,6 +31,13 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Request logging for debugging
+app.use((req, res, next) => {
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+  next();
+});
+
+
 // MongoDB connection
 const mongoUri = process.env.MONGODB_URI;
 const isProduction = process.env.NODE_ENV === 'production';
@@ -37,36 +52,35 @@ const connectDB = async () => {
   };
 
   try {
-    // Try Atlas first (production and if configured)
-    if (mongoUri && isProduction) {
-      await mongoose.connect(mongoUri, { ...options, serverSelectionTimeoutMS: 8000 });
-      console.log('Connected to MongoDB Atlas');
+    // If a MongoDB URI is provided, always try to connect to it (Atlas or any hosted DB)
+    if (mongoUri) {
+      await mongoose.connect(mongoUri, { ...options, serverSelectionTimeoutMS: 10000 });
+      console.log('Connected to MongoDB (Atlas/Remote)');
       return;
     }
 
-    // Development mode - try Atlas with timeout
-    if (mongoUri) {
-      try {
-        await mongoose.connect(mongoUri, { ...options, serverSelectionTimeoutMS: 5000 });
-        console.log('Connected to MongoDB Atlas');
-        return;
-      } catch (atlasErr) {
-        console.log('Atlas connection failed, trying in-memory database...');
-      }
-    }
-
-    // Fallback to in-memory MongoDB for development
-    const { MongoMemoryServer } = require('mongodb-memory-server');
-    mongoMemoryServer = await MongoMemoryServer.create();
-    const mongoUrl = mongoMemoryServer.getUri();
-    
-    await mongoose.connect(mongoUrl, options);
-    console.log('Connected to In-Memory MongoDB (Development Mode)');
-    console.log('Note: Data will be lost when server restarts');
+    // No URI provided — instruct user to set MONGODB_URI and exit
+    console.error('No MONGODB_URI found in environment. Please set MONGODB_URI in your .env with a valid MongoDB Atlas connection string.');
+    console.error('Example: mongodb+srv://<username>:<password>@cluster0.abcdef.mongodb.net/<dbname>?retryWrites=true&w=majority');
+    process.exit(1);
 
   } catch (err) {
     console.error('MongoDB connection error:', err.message);
-    console.error('ERROR: Could not connect to any database. Application cannot start.');
+
+    // Provide actionable guidance for common Atlas issues and exit (no in-memory fallback)
+    console.error('\nPossible causes:');
+    console.error('- Incorrect username or password in the URI');
+    console.error('- The Atlas database user does not exist or has no access to the requested database');
+    console.error('- IP access list blocks your current IP (add 0.0.0.0/0 for development)');
+    console.error('- Your connection string is missing the database name or required query params');
+
+    console.error('\nWhat to do:');
+    console.error('- Verify the user and password in your MONGODB_URI');
+    console.error('- In Atlas -> Network Access, add your IP (or 0.0.0.0/0 temporarily)');
+    console.error('- In Atlas -> Database Access, ensure the user exists and has proper roles');
+    console.error('- Use a connection string like:');
+    console.error('  mongodb+srv://<username>:<password>@cluster0.abcdef.mongodb.net/<dbname>?retryWrites=true&w=majority');
+
     process.exit(1);
   }
 };
@@ -92,8 +106,11 @@ app.use('/api/reviews', require('./routes/reviews'));
 const frontendPath = path.join(__dirname, '../frontend/pages');
 const publicPath = path.join(__dirname, '../frontend/public');
 
-app.use(express.static(publicPath));
-app.use(express.static(frontendPath));
+app.use('/public', express.static(publicPath));
+app.use('/pages', express.static(frontendPath));
+app.use(express.static(publicPath)); // Fallback
+app.use(express.static(frontendPath)); // Fallback
+
 
 // SPA fallback - serve index.html for unmatched routes
 app.get('*', (req, res) => {

@@ -1,73 +1,131 @@
-const Review = require('../models/Review');
-const Order = require('../models/Order');
-const Product = require('../models/Products');
+/**
+ * Review Controller
+ * Handles HTTP requests for review management
+ * Business logic delegated to ReviewService
+ */
 
-// Add review
+const ReviewService = require('../services/ReviewService');
+const { sendErrorResponse } = require('../utils/errorHandler');
+const { HTTP_STATUS, SUCCESS_MESSAGES } = require('../constants');
+
+/**
+ * Add review for a farmer
+ * POST /api/reviews
+ * Auth required: Supermarket only
+ */
 exports.addReview = async (req, res) => {
   try {
-    const { supermarketId } = req.user;
-    const { farmerId, orderId, rating, comment, productQuality, delivery, communication } = req.body;
+    const { id: supermarketId } = req.user;
+    const { farmerId, rating, comment, productQuality, delivery, communication, orderId } = req.body;
 
     if (!farmerId || !rating) {
-      return res.status(400).json({ message: 'farmerId and rating are required' });
+      return sendErrorResponse(
+        res,
+        new Error('farmerId and rating are required'),
+        HTTP_STATUS.BAD_REQUEST
+      );
     }
 
-    const review = new Review({
-      farmerId,
-      supermarketId,
-      orderId,
+    const review = await ReviewService.addReview(farmerId, supermarketId, {
       rating,
       comment,
       productQuality,
       delivery,
-      communication
+      communication,
+      orderId
     });
 
-    await review.save();
-    res.status(201).json({ message: 'Review added', review });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    return res.status(HTTP_STATUS.CREATED).json({
+      message: SUCCESS_MESSAGES.REVIEW_ADDED,
+      review
+    });
+  } catch (err) {
+    console.error('Add review error:', err.message);
+    return sendErrorResponse(res, err, err.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 };
 
-// Get farmer reviews
+/**
+ * Get all reviews for a specific farmer
+ * GET /api/reviews/farmer/:id?page=1&limit=20
+ * Auth required: No
+ */
 exports.getFarmerReviews = async (req, res) => {
   try {
-    const { farmerId } = req.params;
-    const reviews = await Review.find({ farmerId }).sort({ createdAt: -1 });
-    
-    const avgRating = reviews.length > 0
-      ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(2)
-      : 0;
+    const { id: farmerId } = req.params;
+    const { page = 1, limit = 20 } = req.query;
 
-    res.status(200).json({
-      reviews,
-      stats: {
-        totalReviews: reviews.length,
-        avgRating,
-        avgProductQuality: reviews.length > 0 
-          ? (reviews.reduce((sum, r) => sum + (r.productQuality || 0), 0) / reviews.length).toFixed(2)
-          : 0,
-        avgDelivery: reviews.length > 0
-          ? (reviews.reduce((sum, r) => sum + (r.delivery || 0), 0) / reviews.length).toFixed(2)
-          : 0
-      }
-    });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    const result = await ReviewService.getFarmerReviews(
+      farmerId,
+      parseInt(page),
+      parseInt(limit)
+    );
+
+    return res.status(HTTP_STATUS.OK).json(result);
+  } catch (err) {
+    console.error('Get farmer reviews error:', err.message);
+    return sendErrorResponse(res, err, err.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 };
 
-// Get all reviews
+/**
+ * Get all reviews across platform
+ * GET /api/reviews?page=1&limit=20&minRating=3
+ * Auth required: Admin only
+ */
 exports.getAllReviews = async (req, res) => {
   try {
-    const reviews = await Review.find()
-      .populate('farmerId', 'name')
-      .populate('supermarketId', 'name')
-      .sort({ createdAt: -1 });
+    const { page = 1, limit = 20, minRating } = req.query;
+    const filter = minRating ? { minRating: parseInt(minRating) } : {};
 
-    res.status(200).json({ reviews });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    const result = await ReviewService.getAllReviews(
+      parseInt(page),
+      parseInt(limit),
+      filter
+    );
+
+    return res.status(HTTP_STATUS.OK).json(result);
+  } catch (err) {
+    console.error('Get all reviews error:', err.message);
+    return sendErrorResponse(res, err, HTTP_STATUS.INTERNAL_SERVER_ERROR);
+  }
+};
+
+/**
+ * Get specific review details
+ * GET /api/reviews/:id
+ * Auth required: No
+ */
+exports.getReviewById = async (req, res) => {
+  try {
+    const { id: reviewId } = req.params;
+
+    const review = await ReviewService.getReviewById(reviewId);
+
+    return res.status(HTTP_STATUS.OK).json(review);
+  } catch (err) {
+    console.error('Get review error:', err.message);
+    return sendErrorResponse(res, err, err.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR);
+  }
+};
+
+/**
+ * Delete review
+ * DELETE /api/reviews/:id
+ * Auth required: Admin or review owner
+ */
+exports.deleteReview = async (req, res) => {
+  try {
+    const { id: reviewId } = req.params;
+
+    const review = await ReviewService.deleteReview(reviewId);
+
+    return res.status(HTTP_STATUS.OK).json({
+      message: 'Review deleted successfully',
+      review
+    });
+  } catch (err) {
+    console.error('Delete review error:', err.message);
+    return sendErrorResponse(res, err, err.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 };

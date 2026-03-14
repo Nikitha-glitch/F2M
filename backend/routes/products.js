@@ -5,7 +5,6 @@ const auth = require('../middleware/auth');
 
 // Create product (farmers only - requires auth)
 router.post('/', auth, createProducts);
-router.post('/add', auth, createProducts);
 
 // List all products (public)
 router.get('/', listProducts);

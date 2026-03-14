@@ -1,86 +1,133 @@
-const Wishlist = require('../models/Wishlist');
-const Product = require('../models/Products');
+/**
+ * Wishlist Controller
+ * Handles HTTP requests for wishlist management
+ * Business logic delegated to WishlistService
+ */
 
-// Add to wishlist
+const WishlistService = require('../services/WishlistService');
+const { sendErrorResponse } = require('../utils/errorHandler');
+const { HTTP_STATUS, SUCCESS_MESSAGES } = require('../constants');
+
+/**
+ * Add product to wishlist
+ * POST /api/wishlist
+ * Auth required: Supermarket only
+ */
 exports.addToWishlist = async (req, res) => {
   try {
-    const { supermarketId } = req.user;
+    const { id: supermarketId } = req.user;
     const { productId, farmerId } = req.body;
 
-    const product = await Product.findById(productId);
-    if (!product) {
-      return res.status(404).json({ message: 'Product not found' });
+    if (!productId || !farmerId) {
+      return sendErrorResponse(
+        res,
+        new Error('productId and farmerId are required'),
+        HTTP_STATUS.BAD_REQUEST
+      );
     }
 
-    let wishlist = await Wishlist.findOne({ supermarketId });
-    if (!wishlist) {
-      wishlist = new Wishlist({ supermarketId, items: [] });
-    }
+    const wishlist = await WishlistService.addToWishlist(supermarketId, productId, farmerId);
 
-    // Check if product already in wishlist
-    const exists = wishlist.items.find(
-      item => item.product.id.toString() === productId
-    );
-
-    if (exists) {
-      return res.status(400).json({ message: 'Product already in wishlist' });
-    }
-
-    wishlist.items.push({
-      product: {
-        id: product._id,
-        name: product.name,
-        price: product.pricePerKg,
-        category: product.category
-      },
-      farmerId
+    return res.status(HTTP_STATUS.OK).json({
+      message: 'Added to wishlist',
+      wishlist
     });
-
-    wishlist.updatedAt = new Date();
-    await wishlist.save();
-
-    res.status(200).json({ message: 'Added to wishlist', wishlist });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+  } catch (err) {
+    console.error('Add to wishlist error:', err.message);
+    if (err.status === 'DUPLICATE') {
+      return res.status(HTTP_STATUS.CONFLICT).json({ message: err.message });
+    }
+    return sendErrorResponse(res, err, err.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 };
 
-// Get wishlist
+/**
+ * Get supermarket's wishlist
+ * GET /api/wishlist
+ * Auth required: Supermarket only
+ */
 exports.getWishlist = async (req, res) => {
   try {
-    const { supermarketId } = req.user;
-    const wishlist = await Wishlist.findOne({ supermarketId });
+    const { id: supermarketId } = req.user;
 
-    if (!wishlist) {
-      return res.status(200).json({ wishlist: { items: [] } });
-    }
+    const wishlist = await WishlistService.getWishlist(supermarketId);
 
-    res.status(200).json({ wishlist });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    return res.status(HTTP_STATUS.OK).json(wishlist);
+  } catch (err) {
+    console.error('Get wishlist error:', err.message);
+    return sendErrorResponse(res, err, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 };
 
-// Remove from wishlist
+/**
+ * Remove product from wishlist
+ * POST /api/wishlist/remove
+ * Auth required: Supermarket only
+ */
 exports.removeFromWishlist = async (req, res) => {
   try {
-    const { supermarketId } = req.user;
+    const { id: supermarketId } = req.user;
     const { productId } = req.body;
 
-    const wishlist = await Wishlist.findOne({ supermarketId });
-    if (!wishlist) {
-      return res.status(404).json({ message: 'Wishlist not found' });
+    if (!productId) {
+      return sendErrorResponse(
+        res,
+        new Error('productId is required'),
+        HTTP_STATUS.BAD_REQUEST
+      );
     }
 
-    wishlist.items = wishlist.items.filter(
-      item => item.product.id.toString() !== productId
-    );
+    const wishlist = await WishlistService.removeFromWishlist(supermarketId, productId);
 
-    wishlist.updatedAt = new Date();
-    await wishlist.save();
+    return res.status(HTTP_STATUS.OK).json({
+      message: 'Removed from wishlist',
+      wishlist
+    });
+  } catch (err) {
+    console.error('Remove from wishlist error:', err.message);
+    return sendErrorResponse(res, err, err.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR);
+  }
+};
 
-    res.status(200).json({ message: 'Removed from wishlist', wishlist });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+/**
+ * Clear entire wishlist
+ * POST /api/wishlist/clear
+ * Auth required: Supermarket only
+ */
+exports.clearWishlist = async (req, res) => {
+  try {
+    const { id: supermarketId } = req.user;
+
+    const wishlist = await WishlistService.clearWishlist(supermarketId);
+
+    return res.status(HTTP_STATUS.OK).json({
+      message: 'Wishlist cleared',
+      wishlist
+    });
+  } catch (err) {
+    console.error('Clear wishlist error:', err.message);
+    return sendErrorResponse(res, err, err.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR);
+  }
+};
+
+/**
+ * Check if product is in wishlist
+ * GET /api/wishlist/check/:productId
+ * Auth required: Supermarket only
+ */
+exports.checkProductInWishlist = async (req, res) => {
+  try {
+    const { id: supermarketId } = req.user;
+    const { productId } = req.params;
+
+    const inWishlist = await WishlistService.isProductInWishlist(supermarketId, productId);
+
+    return res.status(HTTP_STATUS.OK).json({
+      productId,
+      inWishlist
+    });
+  } catch (err) {
+    console.error('Check wishlist error:', err.message);
+    return sendErrorResponse(res, err, HTTP_STATUS.INTERNAL_SERVER_ERROR);
   }
 };
